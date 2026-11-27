@@ -15,7 +15,7 @@
   button, select, .file { font: inherit; color: inherit; background: #f4f8f5; border: 1px solid #b8cbbd; border-radius: 6px; padding: 7px 11px; }
   button:not(:disabled), select { cursor: pointer; }
   button:disabled { opacity: .5; }
-  button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #08704c; outline-offset: 3px; }
+  button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #08704c; outline-offset: 3px; }
   .file { margin-left: auto; white-space: nowrap; color: #0a5f43; }
   .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
   figure { margin: 0; min-width: 0; overflow: hidden; background: white; border: 1px solid #cddbd1; border-radius: 10px; }
@@ -34,23 +34,24 @@
   .list { margin: 0; padding: 10px 12px 13px; display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
   .list button { font-size: 13px; padding: 2px 7px; }
   #failure { color: #9b2921; }
-  .review { max-width: 1100px; margin-top: 24px; }
-  .review li { margin: 7px 0; }
   [hidden] { display: none !important; }
   .workspace { display: grid; grid-template-columns: minmax(290px, .65fr) minmax(0, 1.35fr); align-items: start; gap: 16px; }
   .rules { background: white; border: 1px solid #cddbd1; border-radius: 12px; padding: 15px; }
-  .rule-heading, .rule-actions, .rule-name { display: flex; align-items: center; gap: 8px; }
-  .rule-heading { justify-content: space-between; }
+  .rule-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .rule-heading h2 { margin: 0; font-size: 17px; }
   .quiet-button { padding: 3px 6px; font-size: 12px; }
-  .rule-actions { flex-wrap: wrap; margin: 12px 0; }
+  .rules label { display: grid; gap: 5px; margin: 12px 0; }
+  .rules textarea { width: 100%; min-width: 0; }
+  .rules textarea { field-sizing: content; min-height: 9em; resize: vertical; font: inherit; color: inherit; border: 1px solid #b8cbbd; border-radius: 6px; padding: 8px; }
+  .rule-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
   .rule-actions button { font-size: 13px; padding: 5px 8px; }
-  .rule-list { display: grid; gap: 8px; max-height: 54vh; overflow: auto; padding: 3px; }
+  .rule-actions [aria-pressed="true"] { color: #0a5f43; border-color: #599580; background: #e4f2eb; font-weight: 650; }
+  .rule-list { display: grid; gap: 8px; max-height: 46vh; overflow: auto; padding: 3px; }
   .rule-card { display: grid; gap: 7px; padding: 8px; border: 1px solid #dae4dc; border-radius: 8px; background: #f7faf8; }
-  .rule-card input, .rule-card textarea { min-width: 0; width: 100%; border: 1px solid #b8cbbd; border-radius: 6px; padding: 6px 8px; font: inherit; color: inherit; background: #fff; }
-  .rule-card input { font-weight: 650; }
-  .rule-card textarea { resize: vertical; font-size: 13px; }
-  .rule-name button { padding: 5px 7px; font-size: 12px; white-space: nowrap; }
+  .rule-name { display: flex; align-items: center; gap: 8px; }
+  .rule-name input { flex: 1; min-width: 0; border: 1px solid #b8cbbd; border-radius: 6px; padding: 6px 8px; font: inherit; font-weight: 650; color: inherit; }
+  .rule-name button { white-space: nowrap; }
+  .rule-card textarea { field-sizing: fixed; min-height: 5em; font-size: 13px; }
   .primary { width: 100%; margin-top: 12px; color: white; border-color: #14624a; background: #14624a; font-weight: 650; }
   .primary:enabled:hover { background: #0f513c; }
   #run-state, #failure { font-size: 13px; margin: 8px 0 0; }
@@ -61,104 +62,117 @@
 <main>
   <h1>城管巡查图像识别</h1>
   <div id="summary" class="quiet"></div>
-  <nav class="controls" aria-label="选择抽帧">
-    <label>视频<select id="video"></select></label>
-    <label>时间点<select id="time"></select></label>
+  <nav class="controls" aria-label="选择图片">
+    <label>来源<select id="video"></select></label>
+    <label>图片<select id="time"></select></label>
     <button id="previous" type="button">上一张</button>
     <button id="next" type="button">下一张</button>
     <span id="position" class="quiet" aria-live="polite"></span>
-    <a class="file" id="json">打开本帧 JSON</a>
+    <a class="file" id="json" hidden>下载本图 JSON</a>
   </nav>
   <div class="workspace">
     <section class="rules" aria-labelledby="rules-title">
       <div class="rule-heading">
         <h2 id="rules-title">巡查类型与提示词</h2>
-        <button id="restore-types" class="quiet-button" type="button">恢复默认</button>
+        <button id="restore-prompt" class="quiet-button" type="button">恢复默认</button>
       </div>
-      <div class="rule-actions">
-        <button id="add-type" type="button">添加类型</button>
-        <button id="load-example" type="button">载入违停演示</button>
-        <button id="add-example" type="button" hidden>添加演示类型</button>
+      <div id="scenario-buttons" class="rule-actions" role="group" aria-label="载入提示词"></div>
+      <div id="all-rules" hidden>
+        <button id="add-type" class="quiet-button" type="button">添加类型</button>
+        <div id="rule-list" class="rule-list"></div>
       </div>
-      <div id="rule-list" class="rule-list"></div>
-      <p id="empty-rules" class="quiet" hidden>添加类型后填写名称与识别条件。</p>
-      <button id="run" class="primary" type="button">播放实测结果</button>
+      <label id="single-rule" hidden>提示词<textarea id="prompt" rows="9"></textarea></label>
+      <template id="rule-template">
+        <div class="rule-card">
+          <div class="rule-name">
+            <input aria-label="类型名称" placeholder="类型名称">
+            <button class="quiet-button" type="button" aria-label="删除类型">删除</button>
+          </div>
+          <textarea rows="3" aria-label="识别描述" placeholder="描述要找的对象、位置和排除条件"></textarea>
+        </div>
+      </template>
+      <button id="run" class="primary" type="button">识别当前图片</button>
       <p id="run-state" class="quiet" role="status"></p>
       <p id="failure" role="alert" hidden></p>
     </section>
-    <template id="rule-template">
-      <div class="rule-card">
-        <div class="rule-name">
-          <input aria-label="类型名称" maxlength="80" placeholder="类型名称">
-          <button type="button" aria-label="删除类型">删除</button>
-        </div>
-        <textarea rows="3" aria-label="识别描述" placeholder="描述要找的对象、位置和排除条件"></textarea>
-      </div>
-    </template>
     <section class="panels" aria-label="原图与识别结果">
     <figure>
       <figcaption>原图</figcaption>
-      <div class="image"><img id="original" alt="抽帧原图"></div>
+      <div class="image"><img id="original" alt="巡查原图"></div>
     </figure>
     <figure>
-      <figcaption><span id="result-title">已保存的抽帧结果</span><span id="new-count" class="quiet"></span></figcaption>
+      <figcaption><span id="result-title">等待识别</span><span id="new-count" class="quiet"></span></figcaption>
       <div class="image"><img id="new-image" alt="本轮识别画面"><div id="new-layer" class="overlay" aria-hidden="true"></div></div>
       <ul id="new-list" class="list" aria-label="本轮识别物品"></ul>
     </figure>
     </section>
   </div>
-  <details class="review">
-    <summary>重点场景抽查</summary>
-    <ul>
-      <li>0.mp4 土坑｜三张均输出土坑框。5.0 秒的框偏向远处裸土，漏掉右侧近处的长条凹陷。7.0 秒把土堆坡面框为土坑。12.0 秒的框落在挖机履带下方。</li>
-      <li>22.mp4 倒伏路栏｜三张共输出四个倒伏路栏框，框落在锥桶附近，右侧平铺的栏片仍漏框。9.mp4 的 16.0 秒还把左侧直立护栏的一部分标为倒伏路栏。</li>
-      <li>7.mp4 垃圾箱｜1.0 秒框中右侧垃圾箱。2.7 秒和 3.0 秒把蓝色交通指示牌框为广告牌。</li>
-      <li>13.mp4 广告牌｜4.0 秒和 5.0 秒均只输出汽车框，漏掉右侧黄色精酿啤酒广告牌。</li>
-      <li>路边停放车辆｜5.mp4 的两张图识别出路边汽车，20.mp4 的 22.7 秒和 24.0 秒识别出店门旁的电动车。9.mp4 的两张图均无车辆框，远端车辆未检出。</li>
-      <li>乱堆乱放和店外经营｜17.mp4 的 4.0 秒和 5.7 秒框到部分店外货品，标签均为「店外经营物品」。11.mp4 的三张及 15.mp4、20.mp4 的抽查帧均无此类物品框，箱旁杂物、遮阳伞及部分店外物品需继续复核。</li>
-    </ul>
-  </details>
 </main>
-<script type="application/json" id="review-data">{"summary": {"videos": 11, "frames": 27, "recognized": 27, "new_boxes": 119}, "frames": [{"video": "0.mp4", "second": 5, "width": 720, "height": 1280, "image": "frames/00-05.0s.png", "json": "results/00-05.0s.json?v=17c9b5ee9c31", "status": "ok", "error": "", "new": [{"name": "土坑", "bbox_1000": [397, 435, 457, 456]}, {"name": "倒伏路栏", "bbox_1000": [528, 435, 585, 463]}], "name": "00-05.0s.png"}, {"video": "0.mp4", "second": 7, "width": 720, "height": 1280, "image": "frames/00-07.0s.png", "json": "results/00-07.0s.json?v=685093e70e4d", "status": "ok", "error": "", "new": [{"name": "土坑", "bbox_1000": [739, 424, 806, 455]}, {"name": "倒伏路栏", "bbox_1000": [320, 432, 387, 460]}], "name": "00-07.0s.png"}, {"video": "0.mp4", "second": 12, "width": 720, "height": 1280, "image": "frames/00-12.0s.png", "json": "results/00-12.0s.json?v=07b663fc94d3", "status": "ok", "error": "", "new": [{"name": "土坑", "bbox_1000": [397, 419, 458, 433]}, {"name": "倒伏路栏", "bbox_1000": [620, 513, 970, 550]}], "name": "00-12.0s.png"}, {"video": "3.mp4", "second": 6, "width": 720, "height": 1280, "image": "frames/03-06.0s.png", "json": "results/03-06.0s.json?v=3832882da7c2", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [93, 527, 155, 553]}, {"name": "广告牌", "bbox_1000": [268, 457, 300, 480]}], "name": "03-06.0s.png"}, {"video": "3.mp4", "second": 10, "width": 720, "height": 1280, "image": "frames/03-10.0s.png", "json": "results/03-10.0s.json?v=c781980853e8", "status": "ok", "error": "", "new": [{"name": "广告牌", "bbox_1000": [357, 363, 459, 407]}, {"name": "汽车", "bbox_1000": [82, 526, 142, 550]}], "name": "03-10.0s.png"}, {"video": "5.mp4", "second": 1, "width": 720, "height": 1280, "image": "frames/05-01.0s.png", "json": "results/05-01.0s.json?v=d86e86763bca", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [503, 437, 659, 477]}, {"name": "汽车", "bbox_1000": [628, 423, 715, 461]}, {"name": "汽车", "bbox_1000": [703, 411, 833, 450]}], "name": "05-01.0s.png"}, {"video": "5.mp4", "second": 2.4, "width": 720, "height": 1280, "image": "frames/05-02.4s.png", "json": "results/05-02.4s.json?v=ff1fb3039264", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [637, 412, 907, 478]}, {"name": "汽车", "bbox_1000": [850, 399, 967, 450]}], "name": "05-02.4s.png"}, {"video": "7.mp4", "second": 1, "width": 720, "height": 1280, "image": "frames/07-01.0s.png", "json": "results/07-01.0s.json?v=2df56c84e222", "status": "ok", "error": "", "new": [{"name": "垃圾箱", "bbox_1000": [837, 509, 927, 555]}], "name": "07-01.0s.png"}, {"video": "7.mp4", "second": 2.7, "width": 720, "height": 1280, "image": "frames/07-02.7s.png", "json": "results/07-02.7s.json?v=586a8eadb16e", "status": "ok", "error": "", "new": [{"name": "广告牌", "bbox_1000": [70, 439, 150, 469]}], "name": "07-02.7s.png"}, {"video": "7.mp4", "second": 3, "width": 720, "height": 1280, "image": "frames/07-03.0s.png", "json": "results/07-03.0s.json?v=47539aad1874", "status": "ok", "error": "", "new": [{"name": "广告牌", "bbox_1000": [73, 440, 169, 473]}], "name": "07-03.0s.png"}, {"video": "9.mp4", "second": 16, "width": 720, "height": 1280, "image": "frames/09-16.0s.png", "json": "results/09-16.0s.json?v=e03c3578c35b", "status": "ok", "error": "", "new": [{"name": "倒伏路栏", "bbox_1000": [37, 496, 110, 535]}, {"name": "广告牌", "bbox_1000": [720, 300, 860, 338]}], "name": "09-16.0s.png"}, {"video": "9.mp4", "second": 17.1, "width": 720, "height": 1280, "image": "frames/09-17.1s.png", "json": "results/09-17.1s.json?v=2b921b033cfe", "status": "ok", "error": "", "new": [{"name": "广告牌", "bbox_1000": [817, 223, 980, 290]}], "name": "09-17.1s.png"}, {"video": "11.mp4", "second": 5, "width": 720, "height": 1280, "image": "frames/11-05.0s.png", "json": "results/11-05.0s.json?v=f8723f43b9b0", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [37, 520, 195, 600]}, {"name": "汽车", "bbox_1000": [184, 519, 307, 580]}, {"name": "汽车", "bbox_1000": [307, 522, 355, 565]}, {"name": "汽车", "bbox_1000": [353, 523, 394, 559]}, {"name": "汽车", "bbox_1000": [389, 523, 429, 557]}, {"name": "汽车", "bbox_1000": [426, 523, 464, 554]}, {"name": "汽车", "bbox_1000": [459, 523, 498, 550]}, {"name": "汽车", "bbox_1000": [507, 523, 545, 545]}, {"name": "汽车", "bbox_1000": [600, 516, 648, 545]}, {"name": "汽车", "bbox_1000": [649, 515, 695, 547]}, {"name": "汽车", "bbox_1000": [692, 513, 770, 553]}, {"name": "汽车", "bbox_1000": [758, 500, 927, 577]}, {"name": "汽车", "bbox_1000": [884, 495, 986, 600]}], "name": "11-05.0s.png"}, {"video": "11.mp4", "second": 25.4, "width": 720, "height": 1280, "image": "frames/11-25.4s.png", "json": "results/11-25.4s.json?v=9ae2ca2ab9d7", "status": "ok", "error": "", "new": [{"name": "垃圾箱", "bbox_1000": [937, 469, 979, 514]}, {"name": "汽车", "bbox_1000": [28, 479, 295, 567]}, {"name": "汽车", "bbox_1000": [279, 472, 390, 530]}, {"name": "汽车", "bbox_1000": [369, 472, 458, 514]}, {"name": "汽车", "bbox_1000": [439, 469, 497, 500]}], "name": "11-25.4s.png"}, {"video": "11.mp4", "second": 26, "width": 720, "height": 1280, "image": "frames/11-26.0s.png", "json": "results/11-26.0s.json?v=5bf8255acf4e", "status": "ok", "error": "", "new": [{"name": "垃圾箱", "bbox_1000": [937, 495, 997, 545]}, {"name": "汽车", "bbox_1000": [26, 500, 200, 608]}, {"name": "汽车", "bbox_1000": [187, 496, 337, 560]}, {"name": "汽车", "bbox_1000": [327, 495, 420, 535]}, {"name": "汽车", "bbox_1000": [357, 495, 420, 535]}, {"name": "汽车", "bbox_1000": [416, 493, 480, 520]}, {"name": "汽车", "bbox_1000": [470, 491, 510, 515]}, {"name": "汽车", "bbox_1000": [520, 490, 545, 506]}, {"name": "汽车", "bbox_1000": [638, 485, 687, 510]}, {"name": "汽车", "bbox_1000": [687, 485, 752, 515]}, {"name": "汽车", "bbox_1000": [735, 483, 849, 525]}], "name": "11-26.0s.png"}, {"video": "13.mp4", "second": 4, "width": 720, "height": 1280, "image": "frames/13-04.0s.png", "json": "results/13-04.0s.json?v=324bcaaf6ffd", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [13, 479, 119, 558]}, {"name": "汽车", "bbox_1000": [126, 480, 279, 537]}, {"name": "汽车", "bbox_1000": [269, 474, 442, 535]}, {"name": "汽车", "bbox_1000": [434, 472, 493, 498]}, {"name": "汽车", "bbox_1000": [500, 472, 526, 490]}, {"name": "汽车", "bbox_1000": [526, 472, 553, 490]}, {"name": "汽车", "bbox_1000": [553, 472, 582, 490]}, {"name": "汽车", "bbox_1000": [582, 472, 612, 490]}, {"name": "汽车", "bbox_1000": [612, 472, 648, 490]}, {"name": "汽车", "bbox_1000": [648, 472, 685, 490]}, {"name": "汽车", "bbox_1000": [685, 472, 730, 490]}, {"name": "汽车", "bbox_1000": [730, 472, 779, 490]}, {"name": "汽车", "bbox_1000": [779, 472, 826, 500]}, {"name": "汽车", "bbox_1000": [826, 472, 873, 500]}, {"name": "汽车", "bbox_1000": [873, 472, 920, 500]}, {"name": "汽车", "bbox_1000": [920, 472, 970, 500]}], "name": "13-04.0s.png"}, {"video": "13.mp4", "second": 5, "width": 720, "height": 1280, "image": "frames/13-05.0s.png", "json": "results/13-05.0s.json?v=862da58c106d", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [13, 497, 270, 648]}, {"name": "汽车", "bbox_1000": [225, 500, 310, 548]}, {"name": "汽车", "bbox_1000": [295, 500, 350, 540]}, {"name": "汽车", "bbox_1000": [347, 496, 390, 530]}, {"name": "汽车", "bbox_1000": [385, 496, 420, 525]}, {"name": "汽车", "bbox_1000": [415, 496, 450, 520]}, {"name": "汽车", "bbox_1000": [447, 496, 480, 515]}, {"name": "汽车", "bbox_1000": [483, 496, 510, 510]}, {"name": "汽车", "bbox_1000": [525, 496, 550, 507]}, {"name": "汽车", "bbox_1000": [550, 496, 575, 503]}, {"name": "汽车", "bbox_1000": [580, 496, 605, 502]}, {"name": "汽车", "bbox_1000": [610, 496, 635, 500]}, {"name": "汽车", "bbox_1000": [635, 497, 670, 518]}, {"name": "汽车", "bbox_1000": [665, 492, 720, 530]}, {"name": "汽车", "bbox_1000": [755, 469, 880, 555]}, {"name": "汽车", "bbox_1000": [865, 459, 985, 585]}], "name": "13-05.0s.png"}, {"video": "15.mp4", "second": 29, "width": 720, "height": 1280, "image": "frames/15-29.0s.png", "json": "results/15-29.0s.json?v=7bf6bffa05fb", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [397, 439, 437, 465]}, {"name": "汽车", "bbox_1000": [528, 439, 567, 463]}, {"name": "汽车", "bbox_1000": [567, 439, 623, 468]}, {"name": "汽车", "bbox_1000": [825, 433, 982, 593]}, {"name": "汽车", "bbox_1000": [13, 416, 200, 517]}], "name": "15-29.0s.png"}, {"video": "15.mp4", "second": 30.8, "width": 720, "height": 1280, "image": "frames/15-30.8s.png", "json": "results/15-30.8s.json?v=1e53b9bcdf06", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [337, 443, 400, 479]}, {"name": "汽车", "bbox_1000": [425, 450, 468, 469]}, {"name": "汽车", "bbox_1000": [567, 442, 642, 479]}], "name": "15-30.8s.png"}, {"video": "17.mp4", "second": 4, "width": 720, "height": 1280, "image": "frames/17-04.0s.png", "json": "results/17-04.0s.json?v=e7bd87f583c4", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [9, 527, 138, 635]}, {"name": "汽车", "bbox_1000": [640, 485, 925, 606]}, {"name": "汽车", "bbox_1000": [890, 495, 985, 579]}, {"name": "店外经营物品", "bbox_1000": [30, 519, 140, 550]}, {"name": "店外经营物品", "bbox_1000": [260, 519, 320, 558]}, {"name": "店外经营物品", "bbox_1000": [370, 525, 420, 558]}, {"name": "店外经营物品", "bbox_1000": [530, 516, 600, 593]}], "name": "17-04.0s.png"}, {"video": "17.mp4", "second": 5.7, "width": 720, "height": 1280, "image": "frames/17-05.7s.png", "json": "results/17-05.7s.json?v=1ec351e895d2", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [19, 567, 319, 696]}, {"name": "店外经营物品", "bbox_1000": [284, 588, 460, 652]}, {"name": "店外经营物品", "bbox_1000": [543, 583, 879, 680]}], "name": "17-05.7s.png"}, {"video": "20.mp4", "second": 7, "width": 720, "height": 1280, "image": "frames/20-07.0s.png", "json": "results/20-07.0s.json?v=03e20ba24607", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [97, 413, 287, 469]}, {"name": "汽车", "bbox_1000": [250, 419, 327, 459]}, {"name": "汽车", "bbox_1000": [317, 423, 370, 450]}], "name": "20-07.0s.png"}, {"video": "20.mp4", "second": 22.7, "width": 720, "height": 1280, "image": "frames/20-22.7s.png", "json": "results/20-22.7s.json?v=d7cbeac86bb4", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [37, 469, 150, 524]}, {"name": "汽车", "bbox_1000": [87, 479, 220, 525]}, {"name": "汽车", "bbox_1000": [150, 479, 280, 513]}, {"name": "电动车", "bbox_1000": [16, 480, 110, 575]}, {"name": "电动车", "bbox_1000": [585, 480, 650, 535]}, {"name": "电动车", "bbox_1000": [652, 490, 765, 565]}], "name": "20-22.7s.png"}, {"video": "20.mp4", "second": 24, "width": 720, "height": 1280, "image": "frames/20-24.0s.png", "json": "results/20-24.0s.json?v=e5afff1021e1", "status": "ok", "error": "", "new": [{"name": "汽车", "bbox_1000": [37, 469, 155, 534]}, {"name": "汽车", "bbox_1000": [82, 459, 199, 504]}, {"name": "汽车", "bbox_1000": [132, 458, 255, 507]}, {"name": "电动车", "bbox_1000": [695, 458, 865, 563]}], "name": "20-24.0s.png"}, {"video": "22.mp4", "second": 12, "width": 720, "height": 1280, "image": "frames/22-12.0s.png", "json": "results/22-12.0s.json?v=22798cff8f60", "status": "ok", "error": "", "new": [{"name": "倒伏路栏", "bbox_1000": [473, 529, 501, 569]}, {"name": "汽车", "bbox_1000": [18, 499, 111, 567]}], "name": "22-12.0s.png"}, {"video": "22.mp4", "second": 15, "width": 720, "height": 1280, "image": "frames/22-15.0s.png", "json": "results/22-15.0s.json?v=a4cdcc58afc6", "status": "ok", "error": "", "new": [{"name": "倒伏路栏", "bbox_1000": [517, 539, 554, 572]}, {"name": "汽车", "bbox_1000": [36, 498, 159, 557]}], "name": "22-15.0s.png"}, {"video": "22.mp4", "second": 18, "width": 720, "height": 1280, "image": "frames/22-18.0s.png", "json": "results/22-18.0s.json?v=da045a9c9b83", "status": "ok", "error": "", "new": [{"name": "倒伏路栏", "bbox_1000": [397, 510, 416, 533]}, {"name": "倒伏路栏", "bbox_1000": [512, 528, 532, 563]}], "name": "22-18.0s.png"}], "promptTemplate": {"prefix": "你是一个城管巡查图像标注助手。请对输入的整张街景图片进行全面检查，逐个识别并框选以下巡查目标。每张图片可能同时存在多种目标，所有符合条件的目标均须标注。", "suffix": "**统一标注要求**\n\n1. 每个实际物体只标注一次，不得因其符合多个检查场景而重复标注。按照物品本身的外观和用途选择最合适的类别。\n2. 能确认具体物品时使用具体名称；只能确认上位类别时使用上位类别；无法确认物品类别时跳过，不得猜测。\n3. 每个目标使用紧贴其可见部分的最小外接矩形。存在遮挡时只框实际可见部分，不推测被遮挡区域。不同物体的框允许重叠。\n4. 所有类别均须全面检查，不得只关注某一类目标。小目标、远处目标和边缘目标，只要证据清晰，也必须标注。\n5. 同一连续物体不得拆成多个框；能够明确区分的不同物体应分别标注。\n6. 只检查本次列出的类型。目标同时符合多个类型时，优先采用条件更具体的类型及其指定名称。\n\n**输出格式**\n\n仅输出一个合法 JSON 对象，不得输出解释、Markdown 或其他文字。顶层只能包含 `objects` 数组，数组中的每一项只能包含 `name` 和 `bbox_1000` 两个字段。\n\n坐标相对于原图宽度和高度分别归一化到0–1000，格式为四个整数 `[左, 上, 右, 下]`，顺序为左上角和右下角坐标，必须满足左小于右、上小于下。\n\n没有符合条件的目标时，输出：\n{\"objects\":[]}", "types": [{"name": "土坑", "description": "检查道路路缘外侧及施工裸土区域，重点识别浅坑、狭长凹槽和不规则凹陷。土坑是低于周围地面的凹陷。不要将土堆坡面、阴影或颜色较暗的区域误认为土坑。土坑不要求形状规则或深度明显，沿可见凹陷范围紧贴画框。"}, {"name": "倒伏路栏", "description": "检查道路路缘两侧、施工区域及画面边缘，寻找倒在地面上的路栏片。目标应能辨认出由边框和连续栏杆组成的栏片结构，并且主体呈侧倒、平躺或贴近地面横向放置的状态。重点观察栏片主体与地面的接触关系，区分真正倒伏和正常竖立的栏片，不得仅凭画面倾斜、透视角度或底座触地判断倒伏。每片单独标注，沿可见主体外缘紧贴画框，命名为「倒伏路栏」；部分被遮挡或画面截断时，只要可见部分足以确认栏片结构和倒伏状态，仍应标注。排除正常竖立的护栏、路缘、道路标线和锥桶。"}, {"name": "路边垃圾箱", "description": "检查道路两侧靠近路缘的人行道、路口及临街店门外。能够通过投放口、垃圾分类标识或箱体结构确认用途的，逐个沿可见外缘框选，命名为「垃圾箱」。"}, {"name": "广告牌", "description": "检查人行道、路口及临街店门外，寻找独立摆放的落地广告牌和临时悬挂的横幅。落地广告牌应具有独立、清晰的广告展示牌面，不论是单面牌、双面牌、支架式还是底座式，只要能确认其广告用途均应标注，命名为「广告牌」。广告内容模糊、部分被遮挡或牌体被截断时，只要可见结构足以确认，仍应标注，并沿可见外缘紧贴画框。排除建筑外墙及门头上的固定店招、橱窗广告、交通指示牌和施工警示牌。"}, {"name": "路边停放车辆", "description": "沿道路两侧路缘从近到远检查机动车和非机动车。结合车身姿态、车轮位置及车身与路缘的关系，判断车辆是否处于路边停放状态。确认停放状态后逐辆框选，按可见车型命名，如「汽车」「电动车」「自行车」。排除正在通行的车辆、位于车道中间的车辆，以及因距离过远或遮挡而无法确认停放状态的车辆。只判断可见的停放状态，不推断是否违规。"}, {"name": "乱堆乱放和店外经营物品", "description": "检查路口、垃圾箱周边、人行道及临街店门外的地面、台沿、桌面和货架下方。逐件标注能够确认位于室外的物品，如遮阳伞、桌椅、货架、纸箱、货筐、商品及杂物。遮阳伞与伞下物品能够分别辨认时，应分别框选；成组包装的商品沿共用外包装框选；同类物品密集堆放、无法区分单件边界时，按能够辨认的一堆框选。排除室内陈列、车内物品、玻璃反光和印刷图案。"}]}, "demo": {"index": 22, "rules": [{"name": "路边垃圾箱", "description": "检查道路两侧靠近路缘的人行道、路口及临街店门外。能够通过投放口、垃圾分类标识或箱体结构确认用途的，逐个沿可见外缘框选，命名为「垃圾箱」。"}, {"name": "广告牌", "description": "检查人行道、路口及临街店门外，寻找独立摆放的落地广告牌和临时悬挂的横幅。落地广告牌应具有独立、清晰的广告展示牌面，不论是单面牌、双面牌、支架式还是底座式，只要能确认其广告用途均应标注，命名为「广告牌」。广告内容模糊、部分被遮挡或牌体被截断时，只要可见结构足以确认，仍应标注，并沿可见外缘紧贴画框。排除建筑外墙及门头上的固定店招、橱窗广告、交通指示牌和施工警示牌。"}], "addition": {"name": "疑似违停车辆", "description": "补查街道两侧的人行道、沿街店门外的铺砖区域及非机动车道。重点找斜停或横停、车轮明确压在人行道或占用行人通道且呈静止姿态的电动车或摩托车。根据车轮与路缘、地砖和门前通道的关系判断。排除车道内行驶或仅临近路缘的车辆。匹配时逐辆紧贴车身可见外缘框选，输出名称「疑似违停车辆」，同一辆车不再输出其他车型框。"}, "after": {"objects": [{"name": "垃圾箱", "bbox_1000": [923, 408, 976, 555]}, {"name": "广告牌", "bbox_1000": [453, 413, 536, 471]}, {"name": "疑似违停车辆", "bbox_1000": [582, 478, 639, 533]}, {"name": "疑似违停车辆", "bbox_1000": [650, 485, 765, 565]}], "seconds": 4.27}, "before": {"objects": [{"name": "广告牌", "bbox_1000": [475, 398, 562, 453]}], "seconds": 1.35}}}</script>
+<script type="application/json" id="review-data">{"format": "沿目标可见外缘紧贴框选，不推测遮挡部分。仅输出合法 JSON 对象，顶层只包含 objects 数组，每项只包含 name 和 bbox_1000。bbox_1000 是相对于原图宽高归一化到 0–1000 的四个整数 [左, 上, 右, 下]，左小于右，上小于下。没有目标时输出 {\"objects\":[]}。", "scenarios": [{"id": "parking", "name": "车辆违停", "sample": "20-24.0s.png", "prompt": "检查道路两侧的人行道和沿街店门外的铺砖区域，寻找占用行人通道且呈静止姿态的车辆。重点检查斜停或横停的电动车和摩托车，以车轮与地砖、店门前通道的关系作为证据。排除仅靠路缘停放、停在划线车位内及正在通行的车辆。同一辆车只输出一个完整车身框，标签为「疑似车辆违停」。", "result": {"objects": [{"name": "疑似车辆违停", "bbox_1000": [703, 465, 862, 562]}], "seconds": 3.74}}, {"id": "street-vendor", "name": "违规流动摆摊", "sample": "演示-违规流动摆摊.jpg", "prompt": "检查道路边缘、人行道和广场通道上的临时摊点。只有看见摊车、临时桌架、帐篷或地铺，且能看见外摆待售商品、现场制作或售卖设备时，才标注该摊点。区分独立临时摊点与店铺门前的延伸陈列，跳过普通停放车辆、闲置棚伞和单纯堆放物。每个摊位框住摊位设备及其陈列区域，名称统一为「疑似违规流动摆摊」。", "result": {"objects": [{"name": "疑似违规流动摆摊", "bbox_1000": [635, 289, 997, 743]}, {"name": "疑似违规流动摆摊", "bbox_1000": [252, 523, 397, 614]}], "seconds": 9.25}}, {"id": "storefront", "name": "占道经营", "sample": "17-05.7s.png", "prompt": "检查临街店门外的人行道和公共通道。寻找明显与门店经营相连、摆在可见公共通行区域内的货架、陈列商品、桌椅或经营设备。结合店门、台阶、路缘和通行区域判断范围，跳过室内陈列、固定店招、独立临时摊点和无经营迹象的杂物。对连续的经营物品按一组框选，有通道隔开的分别框选，名称统一为「疑似占道经营」。", "result": {"objects": [{"name": "疑似占道经营", "bbox_1000": [537, 602, 894, 680]}], "seconds": 3.55}}, {"id": "clutter", "name": "乱堆乱放", "sample": "演示-乱堆乱放.jpg", "prompt": "检查人行道、路口、墙边及垃圾箱周边。寻找散放或堆积的纸箱、废旧家具、杂物和建筑废料等，重点标注占用通行空间或明显无序的堆积物。排除垃圾箱箱体、整齐的在售商品、道路设施和正常停放的车辆。相连的杂物按一堆框选，有清楚间隔的分开标注，名称统一为「疑似乱堆乱放」。", "result": {"objects": [{"name": "疑似乱堆乱放", "bbox_1000": [2, 369, 985, 745]}], "seconds": 8.03}}], "frames": [{"name": "00-05.0s.png", "video": "0.mp4", "second": 5, "width": 720, "height": 1280, "image": "frames/00-05.0s.png?v=e3bf4ac72d1f"}, {"name": "00-07.0s.png", "video": "0.mp4", "second": 7, "width": 720, "height": 1280, "image": "frames/00-07.0s.png?v=7573405791d9"}, {"name": "00-12.0s.png", "video": "0.mp4", "second": 12, "width": 720, "height": 1280, "image": "frames/00-12.0s.png?v=e1cec0c4ce3b"}, {"name": "03-06.0s.png", "video": "3.mp4", "second": 6, "width": 720, "height": 1280, "image": "frames/03-06.0s.png?v=ab80b9d3c8dd"}, {"name": "03-10.0s.png", "video": "3.mp4", "second": 10, "width": 720, "height": 1280, "image": "frames/03-10.0s.png?v=25640e061dde"}, {"name": "05-01.0s.png", "video": "5.mp4", "second": 1, "width": 720, "height": 1280, "image": "frames/05-01.0s.png?v=50cb70419580"}, {"name": "05-02.4s.png", "video": "5.mp4", "second": 2.4, "width": 720, "height": 1280, "image": "frames/05-02.4s.png?v=bb4df02c6e08"}, {"name": "07-01.0s.png", "video": "7.mp4", "second": 1, "width": 720, "height": 1280, "image": "frames/07-01.0s.png?v=65fdb6fe002f"}, {"name": "07-02.7s.png", "video": "7.mp4", "second": 2.7, "width": 720, "height": 1280, "image": "frames/07-02.7s.png?v=627c6b86786c"}, {"name": "07-03.0s.png", "video": "7.mp4", "second": 3, "width": 720, "height": 1280, "image": "frames/07-03.0s.png?v=7a8e2a8b382b"}, {"name": "09-16.0s.png", "video": "9.mp4", "second": 16, "width": 720, "height": 1280, "image": "frames/09-16.0s.png?v=ed2ae4d1acea"}, {"name": "09-17.1s.png", "video": "9.mp4", "second": 17.1, "width": 720, "height": 1280, "image": "frames/09-17.1s.png?v=9138f08f2426"}, {"name": "11-05.0s.png", "video": "11.mp4", "second": 5, "width": 720, "height": 1280, "image": "frames/11-05.0s.png?v=3f99e6f2b110"}, {"name": "11-25.4s.png", "video": "11.mp4", "second": 25.4, "width": 720, "height": 1280, "image": "frames/11-25.4s.png?v=91f7c0c91bb1"}, {"name": "11-26.0s.png", "video": "11.mp4", "second": 26, "width": 720, "height": 1280, "image": "frames/11-26.0s.png?v=5df7ddcfda2a"}, {"name": "13-04.0s.png", "video": "13.mp4", "second": 4, "width": 720, "height": 1280, "image": "frames/13-04.0s.png?v=0b8e024ded3c"}, {"name": "13-05.0s.png", "video": "13.mp4", "second": 5, "width": 720, "height": 1280, "image": "frames/13-05.0s.png?v=761523110dbb"}, {"name": "15-29.0s.png", "video": "15.mp4", "second": 29, "width": 720, "height": 1280, "image": "frames/15-29.0s.png?v=186ce51bd046"}, {"name": "15-30.8s.png", "video": "15.mp4", "second": 30.8, "width": 720, "height": 1280, "image": "frames/15-30.8s.png?v=054dbd5a0950"}, {"name": "17-04.0s.png", "video": "17.mp4", "second": 4, "width": 720, "height": 1280, "image": "frames/17-04.0s.png?v=cea68930c33a"}, {"name": "17-05.7s.png", "video": "17.mp4", "second": 5.7, "width": 720, "height": 1280, "image": "frames/17-05.7s.png?v=0eeeee0d0737"}, {"name": "20-07.0s.png", "video": "20.mp4", "second": 7, "width": 720, "height": 1280, "image": "frames/20-07.0s.png?v=ba4416536758"}, {"name": "20-22.7s.png", "video": "20.mp4", "second": 22.7, "width": 720, "height": 1280, "image": "frames/20-22.7s.png?v=2b73a3c0ec35"}, {"name": "20-24.0s.png", "video": "20.mp4", "second": 24, "width": 720, "height": 1280, "image": "frames/20-24.0s.png?v=318a197406f7"}, {"name": "22-12.0s.png", "video": "22.mp4", "second": 12, "width": 720, "height": 1280, "image": "frames/22-12.0s.png?v=02eda68d7e67"}, {"name": "22-15.0s.png", "video": "22.mp4", "second": 15, "width": 720, "height": 1280, "image": "frames/22-15.0s.png?v=7b7343b4a04a"}, {"name": "22-18.0s.png", "video": "22.mp4", "second": 18, "width": 720, "height": 1280, "image": "frames/22-18.0s.png?v=cd38fc471ae4"}, {"name": "演示-违规流动摆摊.jpg", "video": "案例照片", "label": "违规流动摆摊", "width": 1280, "height": 1707, "image": "frames/%E6%BC%94%E7%A4%BA-%E8%BF%9D%E8%A7%84%E6%B5%81%E5%8A%A8%E6%91%86%E6%91%8A.jpg?v=a13d2488fbed"}, {"name": "演示-乱堆乱放.jpg", "video": "案例照片", "label": "乱堆乱放", "width": 1280, "height": 1707, "image": "frames/%E6%BC%94%E7%A4%BA-%E4%B9%B1%E5%A0%86%E4%B9%B1%E6%94%BE.jpg?v=65f2a335ffba"}], "promptTemplate": {"prefix": "你是一个城管巡查图像标注助手。请对输入的整张街景图片进行全面检查，逐个识别并框选以下巡查目标。每张图片可能同时存在多种目标，所有符合条件的目标均须标注。", "types": [{"name": "土坑", "description": "检查道路路缘外侧及施工裸土区域，重点识别浅坑、狭长凹槽和不规则凹陷。土坑是低于周围地面的凹陷。不要将土堆坡面、阴影或颜色较暗的区域误认为土坑。土坑不要求形状规则或深度明显，沿可见凹陷范围紧贴画框。"}, {"name": "倒伏路栏", "description": "检查道路路缘两侧、施工区域及画面边缘，寻找倒在地面上的路栏片。目标应能辨认出由边框和连续栏杆组成的栏片结构，并且主体呈侧倒、平躺或贴近地面横向放置的状态。重点观察栏片主体与地面的接触关系，区分真正倒伏和正常竖立的栏片，不得仅凭画面倾斜、透视角度或底座触地判断倒伏。每片单独标注，沿可见主体外缘紧贴画框，命名为「倒伏路栏」；部分被遮挡或画面截断时，只要可见部分足以确认栏片结构和倒伏状态，仍应标注。排除正常竖立的护栏、路缘、道路标线和锥桶。"}, {"name": "路边垃圾箱", "description": "检查道路两侧靠近路缘的人行道、路口及临街店门外。能够通过投放口、垃圾分类标识或箱体结构确认用途的，逐个沿可见外缘框选，命名为「垃圾箱」。"}, {"name": "广告牌", "description": "检查人行道、路口及临街店门外，寻找独立摆放的落地广告牌和临时悬挂的横幅。落地广告牌应具有独立、清晰的广告展示牌面，不论是单面牌、双面牌、支架式还是底座式，只要能确认其广告用途均应标注，命名为「广告牌」。广告内容模糊、部分被遮挡或牌体被截断时，只要可见结构足以确认，仍应标注，并沿可见外缘紧贴画框。排除建筑外墙及门头上的固定店招、橱窗广告、交通指示牌和施工警示牌。"}, {"name": "路边停放车辆", "description": "沿道路两侧路缘从近到远检查机动车和非机动车。结合车身姿态、车轮位置及车身与路缘的关系，判断车辆是否处于路边停放状态。确认停放状态后逐辆框选，按可见车型命名，如「汽车」「电动车」「自行车」。排除正在通行的车辆、位于车道中间的车辆，以及因距离过远或遮挡而无法确认停放状态的车辆。只判断可见的停放状态，不推断是否违规。"}, {"name": "乱堆乱放和店外经营物品", "description": "检查路口、垃圾箱周边、人行道及临街店门外的地面、台沿、桌面和货架下方。逐件标注能够确认位于室外的物品，如遮阳伞、桌椅、货架、纸箱、货筐、商品及杂物。遮阳伞与伞下物品能够分别辨认时，应分别框选；成组包装的商品沿共用外包装框选；同类物品密集堆放、无法区分单件边界时，按能够辨认的一堆框选。排除室内陈列、车内物品、玻璃反光和印刷图案。"}], "suffix": "**统一标注要求**\n\n1. 每个实际物体只标注一次，不得因其符合多个检查场景而重复标注。按照物品本身的外观和用途选择最合适的类别。\n2. 能确认具体物品时使用具体名称；只能确认上位类别时使用上位类别；无法确认物品类别时跳过，不得猜测。\n3. 每个目标使用紧贴其可见部分的最小外接矩形。存在遮挡时只框实际可见部分，不推测被遮挡区域。不同物体的框允许重叠。\n4. 所有类别均须全面检查，不得只关注某一类目标。小目标、远处目标和边缘目标，只要证据清晰，也必须标注。\n5. 同一连续物体不得拆成多个框；能够明确区分的不同物体应分别标注。\n\n**输出格式**\n\n仅输出一个合法 JSON 对象，不得输出解释、Markdown 或其他文字。顶层只能包含 `objects` 数组，数组中的每一项只能包含 `name` 和 `bbox_1000` 两个字段。\n\n坐标相对于原图宽度和高度分别归一化到0–1000，格式为四个整数 `[左, 上, 右, 下]`，顺序为左上角和右下角坐标，必须满足左小于右、上小于下。\n\n输出示例：\n{\"objects\":[{\"name\":\"垃圾箱\",\"bbox_1000\":[120,300,220,650]},{\"name\":\"纸箱\",\"bbox_1000\":[400,500,480,620]}]}\n\n没有符合条件的目标时，输出：\n{\"objects\":[]}"}, "fullResults": {"00-05.0s.png": {"objects": [{"name": "土坑", "bbox_1000": [397, 435, 457, 456]}, {"name": "倒伏路栏", "bbox_1000": [528, 435, 585, 463]}]}, "00-07.0s.png": {"objects": [{"name": "土坑", "bbox_1000": [739, 424, 806, 455]}, {"name": "倒伏路栏", "bbox_1000": [320, 432, 387, 460]}]}, "00-12.0s.png": {"objects": [{"name": "土坑", "bbox_1000": [397, 419, 458, 433]}, {"name": "倒伏路栏", "bbox_1000": [620, 513, 970, 550]}]}, "03-06.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [93, 527, 155, 553]}, {"name": "广告牌", "bbox_1000": [268, 457, 300, 480]}]}, "03-10.0s.png": {"objects": [{"name": "广告牌", "bbox_1000": [357, 363, 459, 407]}, {"name": "汽车", "bbox_1000": [82, 526, 142, 550]}]}, "05-01.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [503, 437, 659, 477]}, {"name": "汽车", "bbox_1000": [628, 423, 715, 461]}, {"name": "汽车", "bbox_1000": [703, 411, 833, 450]}]}, "05-02.4s.png": {"objects": [{"name": "汽车", "bbox_1000": [637, 412, 907, 478]}, {"name": "汽车", "bbox_1000": [850, 399, 967, 450]}]}, "07-01.0s.png": {"objects": [{"name": "垃圾箱", "bbox_1000": [837, 509, 927, 555]}]}, "07-02.7s.png": {"objects": [{"name": "广告牌", "bbox_1000": [70, 439, 150, 469]}]}, "07-03.0s.png": {"objects": [{"name": "广告牌", "bbox_1000": [73, 440, 169, 473]}]}, "09-16.0s.png": {"objects": [{"name": "倒伏路栏", "bbox_1000": [37, 496, 110, 535]}, {"name": "广告牌", "bbox_1000": [720, 300, 860, 338]}]}, "09-17.1s.png": {"objects": [{"name": "广告牌", "bbox_1000": [817, 223, 980, 290]}]}, "11-05.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [37, 520, 195, 600]}, {"name": "汽车", "bbox_1000": [184, 519, 307, 580]}, {"name": "汽车", "bbox_1000": [307, 522, 355, 565]}, {"name": "汽车", "bbox_1000": [353, 523, 394, 559]}, {"name": "汽车", "bbox_1000": [389, 523, 429, 557]}, {"name": "汽车", "bbox_1000": [426, 523, 464, 554]}, {"name": "汽车", "bbox_1000": [459, 523, 498, 550]}, {"name": "汽车", "bbox_1000": [507, 523, 545, 545]}, {"name": "汽车", "bbox_1000": [600, 516, 648, 545]}, {"name": "汽车", "bbox_1000": [649, 515, 695, 547]}, {"name": "汽车", "bbox_1000": [692, 513, 770, 553]}, {"name": "汽车", "bbox_1000": [758, 500, 927, 577]}, {"name": "汽车", "bbox_1000": [884, 495, 986, 600]}]}, "11-25.4s.png": {"objects": [{"name": "垃圾箱", "bbox_1000": [937, 469, 979, 514]}, {"name": "汽车", "bbox_1000": [28, 479, 295, 567]}, {"name": "汽车", "bbox_1000": [279, 472, 390, 530]}, {"name": "汽车", "bbox_1000": [369, 472, 458, 514]}, {"name": "汽车", "bbox_1000": [439, 469, 497, 500]}]}, "11-26.0s.png": {"objects": [{"name": "垃圾箱", "bbox_1000": [937, 495, 997, 545]}, {"name": "汽车", "bbox_1000": [26, 500, 200, 608]}, {"name": "汽车", "bbox_1000": [187, 496, 337, 560]}, {"name": "汽车", "bbox_1000": [327, 495, 420, 535]}, {"name": "汽车", "bbox_1000": [357, 495, 420, 535]}, {"name": "汽车", "bbox_1000": [416, 493, 480, 520]}, {"name": "汽车", "bbox_1000": [470, 491, 510, 515]}, {"name": "汽车", "bbox_1000": [520, 490, 545, 506]}, {"name": "汽车", "bbox_1000": [638, 485, 687, 510]}, {"name": "汽车", "bbox_1000": [687, 485, 752, 515]}, {"name": "汽车", "bbox_1000": [735, 483, 849, 525]}]}, "13-04.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [13, 479, 119, 558]}, {"name": "汽车", "bbox_1000": [126, 480, 279, 537]}, {"name": "汽车", "bbox_1000": [269, 474, 442, 535]}, {"name": "汽车", "bbox_1000": [434, 472, 493, 498]}, {"name": "汽车", "bbox_1000": [500, 472, 526, 490]}, {"name": "汽车", "bbox_1000": [526, 472, 553, 490]}, {"name": "汽车", "bbox_1000": [553, 472, 582, 490]}, {"name": "汽车", "bbox_1000": [582, 472, 612, 490]}, {"name": "汽车", "bbox_1000": [612, 472, 648, 490]}, {"name": "汽车", "bbox_1000": [648, 472, 685, 490]}, {"name": "汽车", "bbox_1000": [685, 472, 730, 490]}, {"name": "汽车", "bbox_1000": [730, 472, 779, 490]}, {"name": "汽车", "bbox_1000": [779, 472, 826, 500]}, {"name": "汽车", "bbox_1000": [826, 472, 873, 500]}, {"name": "汽车", "bbox_1000": [873, 472, 920, 500]}, {"name": "汽车", "bbox_1000": [920, 472, 970, 500]}]}, "13-05.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [13, 497, 270, 648]}, {"name": "汽车", "bbox_1000": [225, 500, 310, 548]}, {"name": "汽车", "bbox_1000": [295, 500, 350, 540]}, {"name": "汽车", "bbox_1000": [347, 496, 390, 530]}, {"name": "汽车", "bbox_1000": [385, 496, 420, 525]}, {"name": "汽车", "bbox_1000": [415, 496, 450, 520]}, {"name": "汽车", "bbox_1000": [447, 496, 480, 515]}, {"name": "汽车", "bbox_1000": [483, 496, 510, 510]}, {"name": "汽车", "bbox_1000": [525, 496, 550, 507]}, {"name": "汽车", "bbox_1000": [550, 496, 575, 503]}, {"name": "汽车", "bbox_1000": [580, 496, 605, 502]}, {"name": "汽车", "bbox_1000": [610, 496, 635, 500]}, {"name": "汽车", "bbox_1000": [635, 497, 670, 518]}, {"name": "汽车", "bbox_1000": [665, 492, 720, 530]}, {"name": "汽车", "bbox_1000": [755, 469, 880, 555]}, {"name": "汽车", "bbox_1000": [865, 459, 985, 585]}]}, "15-29.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [397, 439, 437, 465]}, {"name": "汽车", "bbox_1000": [528, 439, 567, 463]}, {"name": "汽车", "bbox_1000": [567, 439, 623, 468]}, {"name": "汽车", "bbox_1000": [825, 433, 982, 593]}, {"name": "汽车", "bbox_1000": [13, 416, 200, 517]}]}, "15-30.8s.png": {"objects": [{"name": "汽车", "bbox_1000": [337, 443, 400, 479]}, {"name": "汽车", "bbox_1000": [425, 450, 468, 469]}, {"name": "汽车", "bbox_1000": [567, 442, 642, 479]}]}, "17-04.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [9, 527, 138, 635]}, {"name": "汽车", "bbox_1000": [640, 485, 925, 606]}, {"name": "汽车", "bbox_1000": [890, 495, 985, 579]}, {"name": "店外经营物品", "bbox_1000": [30, 519, 140, 550]}, {"name": "店外经营物品", "bbox_1000": [260, 519, 320, 558]}, {"name": "店外经营物品", "bbox_1000": [370, 525, 420, 558]}, {"name": "店外经营物品", "bbox_1000": [530, 516, 600, 593]}]}, "17-05.7s.png": {"objects": [{"name": "汽车", "bbox_1000": [19, 567, 319, 696]}, {"name": "店外经营物品", "bbox_1000": [284, 588, 460, 652]}, {"name": "店外经营物品", "bbox_1000": [543, 583, 879, 680]}]}, "20-07.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [97, 413, 287, 469]}, {"name": "汽车", "bbox_1000": [250, 419, 327, 459]}, {"name": "汽车", "bbox_1000": [317, 423, 370, 450]}]}, "20-22.7s.png": {"objects": [{"name": "汽车", "bbox_1000": [37, 469, 150, 524]}, {"name": "汽车", "bbox_1000": [87, 479, 220, 525]}, {"name": "汽车", "bbox_1000": [150, 479, 280, 513]}, {"name": "电动车", "bbox_1000": [16, 480, 110, 575]}, {"name": "电动车", "bbox_1000": [585, 480, 650, 535]}, {"name": "电动车", "bbox_1000": [652, 490, 765, 565]}]}, "20-24.0s.png": {"objects": [{"name": "汽车", "bbox_1000": [37, 469, 155, 534]}, {"name": "汽车", "bbox_1000": [82, 459, 199, 504]}, {"name": "汽车", "bbox_1000": [132, 458, 255, 507]}, {"name": "电动车", "bbox_1000": [695, 458, 865, 563]}]}, "22-12.0s.png": {"objects": [{"name": "倒伏路栏", "bbox_1000": [473, 529, 501, 569]}, {"name": "汽车", "bbox_1000": [18, 499, 111, 567]}]}, "22-15.0s.png": {"objects": [{"name": "倒伏路栏", "bbox_1000": [517, 539, 554, 572]}, {"name": "汽车", "bbox_1000": [36, 498, 159, 557]}]}, "22-18.0s.png": {"objects": [{"name": "倒伏路栏", "bbox_1000": [397, 510, 416, 533]}, {"name": "倒伏路栏", "bbox_1000": [512, 528, 532, 563]}]}}}</script>
 <script>
   const byId = id => document.getElementById(id);
-  const { frames, summary, promptTemplate, demo } = JSON.parse(byId('review-data').textContent);
-  const video = byId('video');
-  const time = byId('time');
+  const { frames, scenarios, format, promptTemplate, fullResults } = JSON.parse(byId('review-data').textContent);
+  const source = byId('video');
+  const imageChoice = byId('time');
   const previous = byId('previous');
   const next = byId('next');
-  const list = byId('rule-list');
+  const scenarioButtons = byId('scenario-buttons');
+  const ruleList = byId('rule-list');
+  const editor = byId('prompt');
   const run = byId('run');
-  const addExample = byId('add-example');
+  const failure = byId('failure');
   const groups = new Map();
   const results = new Map();
-  const draftKey = 'chengguan.gallery.rules.v1';
+  const allScene = { id: 'all', name: '全部提示词' };
+  const scenariosById = new Map([allScene, ...scenarios].map(scene => [scene.id, scene]));
+  const defaultPrompt = buildPrompt(promptTemplate.types);
+  const rulesDraftKey = 'chengguan.gallery.rules.v1';
+  const fileMode = location.protocol === 'file:';
+  const liveMode = ['127.0.0.1', 'localhost'].includes(location.hostname);
   const palette = ['#6df0bf', '#ffe285', '#8cddff', '#ffbbdd', '#e7b3ff', '#ffc08f'];
   let current = 0;
-  let demoActive = false;
+  let allIndex = 0;
+  let activeScene = allScene;
+  let running = false;
   let downloadUrl;
 
   frames.forEach((frame, index) => {
     if (!groups.has(frame.video)) groups.set(frame.video, []);
     groups.get(frame.video).push(index);
   });
-  for (const name of groups.keys()) video.add(new Option(name, name));
-  byId('summary').textContent = `${summary.videos} 段视频 · ${summary.frames} 张抽帧`;
+  for (const name of groups.keys()) source.add(new Option(name, name));
+  for (const scene of scenariosById.values()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.scenario = scene.id;
+    button.textContent = scene.name;
+    button.addEventListener('click', () => selectScenario(scene));
+    scenarioButtons.append(button);
+  }
+  byId('summary').textContent = `${frames.length} 张巡查图片`;
 
-  function validDraft(value) {
-    return Array.isArray(value) && value.every(rule => typeof rule?.name === 'string' && typeof rule.description === 'string');
+  function draftKey() {
+    return activeScene === allScene ? rulesDraftKey : `chengguan.gallery.prompt.${activeScene.id}`;
   }
 
-  function readDraft() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(draftKey));
-      if (validDraft(saved)) return saved;
-    } catch { /* Editing is also available without local storage. */ }
-    return promptTemplate.types;
+  function readDraft(scene) {
+    if (scene === allScene) {
+      try {
+        const rules = JSON.parse(localStorage.getItem(draftKey()));
+        if (validRules(rules)) return rules;
+      } catch { /* Editing is also available without local storage. */ }
+      return promptTemplate.types;
+    }
+    try { return localStorage.getItem(draftKey()) ?? scene.prompt; }
+    catch { return scene.prompt; }
+  }
+
+  function validRules(rules) {
+    return Array.isArray(rules) && rules.every(rule => typeof rule?.name === 'string' && typeof rule.description === 'string');
   }
 
   function rulesFromEditor() {
-    return Array.from(list.children, row => ({
+    return Array.from(ruleList.children, row => ({
       name: row.querySelector('input').value.trim(),
       description: row.querySelector('textarea').value.trim(),
     }));
@@ -169,68 +183,53 @@
     return [promptTemplate.prefix, ...sections, promptTemplate.suffix].join('\n\n');
   }
 
-  function matchingDemo(rules) {
-    if (current !== demo.index) return null;
-    const key = JSON.stringify(rules);
-    if (key === JSON.stringify(demo.rules)) return demo.before;
-    if (key === JSON.stringify([...demo.rules, demo.addition])) return demo.after;
-    return null;
+  function currentPrompt() {
+    return activeScene === allScene ? buildPrompt(rulesFromEditor()) : editor.value.trim();
   }
 
-  function editorChanged() {
-    try { localStorage.setItem(draftKey, JSON.stringify(rulesFromEditor())); }
-    catch { /* Editing is also available without local storage. */ }
-    byId('failure').hidden = true;
-    refreshControls();
-  }
-
-  function addRule(rule = { name: '', description: '' }, focus = false) {
+  function addRule(rule = { name: '', description: '' }) {
     const row = byId('rule-template').content.firstElementChild.cloneNode(true);
     const name = row.querySelector('input');
-    const description = row.querySelector('textarea');
     name.value = rule.name;
-    description.value = rule.description;
+    row.querySelector('textarea').value = rule.description;
     row.querySelector('button').addEventListener('click', () => {
-      const nextRow = row.nextElementSibling || row.previousElementSibling;
+      const neighbor = row.nextElementSibling ?? row.previousElementSibling;
       row.remove();
       editorChanged();
-      (nextRow?.querySelector('input') || byId('add-type')).focus();
+      (neighbor?.querySelector('input') ?? byId('add-type')).focus();
     });
-    list.append(row);
-    if (focus) name.focus();
+    ruleList.append(row);
+    return name;
   }
 
   function setRules(rules) {
-    list.replaceChildren();
+    ruleList.replaceChildren();
     rules.forEach(rule => addRule(rule));
-    editorChanged();
+  }
+
+  function resultKey() {
+    return `${activeScene.id}:${current}`;
+  }
+
+  function editorChanged() {
+    const draft = activeScene === allScene ? JSON.stringify(rulesFromEditor()) : editor.value;
+    try { localStorage.setItem(draftKey(), draft); }
+    catch { /* Editing is also available without local storage. */ }
+    failure.hidden = true;
+    showResult();
   }
 
   function refreshControls() {
-    const rules = rulesFromEditor();
-    const result = results.get(current);
-    const complete = rules.length && rules.every(rule => rule.name && rule.description);
-    const duplicate = new Set(rules.map(rule => rule.name)).size !== rules.length;
-    const replay = matchingDemo(rules);
-    run.disabled = !complete || duplicate || !replay;
-    addExample.hidden = !demoActive;
-    addExample.disabled = rules.some(rule => rule.name === demo.addition.name);
-    byId('empty-rules').hidden = rules.length > 0;
-    const state = byId('run-state');
-    if (duplicate) {
-      state.textContent = '请为每种类型填写不同的名称。';
-    } else if (demoActive && replay && !rules.some(rule => rule.name === demo.addition.name)) {
-      state.textContent = result?.prompt === buildPrompt(demo.rules)
-        ? '当前规则尚未检查疑似违停。添加演示类型后，播放同一张图的第二次实测结果。'
-        : '先播放当前两种类型的实测结果，再添加「疑似违停车辆」并播放第二次结果。';
-    } else if (!replay) {
-      state.textContent = '公网版提供已保存结果和违停演示回放。实时识别在本机调试台运行。';
-    } else if (result?.prompt === buildPrompt([...demo.rules, demo.addition]) && current === demo.index) {
-      const count = result.objects.filter(object => object.name === demo.addition.name).length;
-      state.textContent = `新增类型输出 ${count} 个候选，是否违停待核实。`;
-    } else {
-      state.textContent = '播放加入「疑似违停车辆」后的实测结果。';
+    let message = '';
+    if (activeScene === allScene) {
+      const rules = rulesFromEditor();
+      if (!rules.length) message = '请添加至少一种巡查类型。';
+      else if (rules.some(rule => !rule.name || !rule.description)) message = '请填写每种类型的名称和识别描述。';
+      else if (new Set(rules.map(rule => rule.name)).size !== rules.length) message = '请为每种类型填写不同的名称。';
     }
+    run.disabled = running || Boolean(message) || !currentPrompt();
+    run.textContent = running ? '正在识别…' : '识别当前图片';
+    byId('run-state').textContent = running ? '正在识别，请稍候。' : message;
   }
 
   function draw(objects) {
@@ -268,37 +267,41 @@
 
   function showResult() {
     const frame = frames[current];
-    const result = results.get(current);
-    const awaitingDemo = demoActive && current === demo.index && !result;
+    const saved = results.get(resultKey());
+    const prompt = currentPrompt();
+    const recorded = activeScene === allScene && prompt === defaultPrompt ? fullResults[frame.name] : null;
+    const result = saved?.prompt === prompt ? saved : recorded && { ...recorded, label: '已保存的抽帧结果' };
     const link = byId('json');
-    link.hidden = awaitingDemo || (!result && !frame.json);
+    link.hidden = !result;
     if (downloadUrl) URL.revokeObjectURL(downloadUrl);
     downloadUrl = null;
     if (result) {
       downloadUrl = URL.createObjectURL(new Blob([JSON.stringify({ objects: result.objects }, null, 2)], { type: 'application/json' }));
       link.href = downloadUrl;
       link.download = frame.name.replace(/\.[^.]+$/, '.json');
-      link.textContent = '下载本帧 JSON';
     } else {
-      link.href = frame.json;
-      link.removeAttribute('download');
-      link.textContent = '打开本帧 JSON';
+      link.removeAttribute('href');
     }
-    byId('result-title').textContent = result?.label ?? (awaitingDemo ? '等待识别' : '已保存的抽帧结果');
-    draw(result?.objects ?? (awaitingDemo ? [] : frame.new));
+    byId('result-title').textContent = result?.label ?? '等待识别';
+    byId('new-count').hidden = !result;
+    draw(result?.objects ?? []);
     refreshControls();
   }
 
   function show(index) {
     current = index;
+    if (activeScene === allScene) allIndex = index;
     const frame = frames[index];
-    video.value = frame.video;
-    time.replaceChildren(...groups.get(frame.video).map(i => new Option(`${frames[i].second.toFixed(1)} 秒`, i)));
-    time.value = index;
+    source.value = frame.video;
+    imageChoice.replaceChildren(...groups.get(frame.video).map(i => {
+      const item = frames[i];
+      return new Option(item.label ?? `${item.second?.toFixed(1)} 秒`, i);
+    }));
+    imageChoice.value = index;
     previous.disabled = index === 0;
     next.disabled = index === frames.length - 1;
     byId('position').textContent = `${index + 1} / ${frames.length}`;
-    byId('failure').hidden = true;
+    failure.hidden = true;
     for (const id of ['original', 'new-image']) {
       const image = byId(id);
       image.width = frame.width;
@@ -309,42 +312,102 @@
     showResult();
   }
 
-  function replayCurrent() {
-    if (run.disabled) return;
-    const rules = rulesFromEditor();
-    const recorded = matchingDemo(rules);
-    if (!recorded) return;
-    results.set(current, { ...recorded, prompt: buildPrompt(rules), label: '实测结果回放' });
-    showResult();
+  function selectScenario(scene, handoff) {
+    activeScene = scene;
+    const all = scene === allScene;
+    byId('all-rules').hidden = !all;
+    byId('single-rule').hidden = all;
+    for (const button of scenarioButtons.children) {
+      button.setAttribute('aria-pressed', String(button.dataset.scenario === scene.id));
+    }
+    if (all) setRules(handoff?.rules ?? readDraft(scene));
+    else editor.value = handoff?.prompt ?? readDraft(scene);
+    show(handoff?.index ?? (all ? allIndex : frames.findIndex(frame => frame.name === scene.sample)));
   }
 
+  function showFailure(message) {
+    failure.textContent = message;
+    failure.hidden = false;
+  }
+
+  async function recognizeCurrent() {
+    if (run.disabled) return;
+    const scene = activeScene;
+    const all = scene === allScene;
+    const prompt = currentPrompt();
+    const index = current;
+    const frame = frames[index];
+    const key = resultKey();
+    failure.hidden = true;
+    const recorded = all
+      ? (prompt === defaultPrompt ? fullResults[frame.name] : null)
+      : (frame.name === scene.sample && prompt === scene.prompt ? scene.result : null);
+    if (!liveMode && recorded) {
+      results.set(key, { ...recorded, prompt, label: '实测结果回放' });
+      showResult();
+      return;
+    }
+    if (fileMode) {
+      const live = new URL(window.location.pathname.split('/').slice(-3).join('/'), 'http://127.0.0.1:8766/');
+      const handoff = { scenario: scene.id, index, ...(all ? { rules: rulesFromEditor() } : { prompt }) };
+      live.hash = encodeURIComponent(JSON.stringify(handoff));
+      location.assign(live);
+      return;
+    }
+    if (!liveMode) {
+      showFailure('当前图片和提示词暂无实测结果。可重新选择演示类型并恢复默认提示词。');
+      return;
+    }
+    running = true;
+    refreshControls();
+    try {
+      const response = await fetch('/api/recognize', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: frame.name, prompt: all ? prompt : `${prompt}\n\n${format}` }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      results.set(key, { ...result, prompt, label: '本次识别结果' });
+    } catch (error) {
+      if (resultKey() === key && currentPrompt() === prompt) {
+        showFailure(error instanceof TypeError ? '无法连接识别服务，请稍后重试。' : error.message);
+      }
+    } finally {
+      running = false;
+      showResult();
+    }
+  }
+
+  byId('restore-prompt').addEventListener('click', () => {
+    if (activeScene === allScene) setRules(promptTemplate.types);
+    else editor.value = activeScene.prompt;
+    editorChanged();
+  });
   byId('add-type').addEventListener('click', () => {
-    addRule(undefined, true);
+    addRule().focus();
     editorChanged();
   });
-  byId('restore-types').addEventListener('click', () => {
-    demoActive = false;
-    setRules(promptTemplate.types);
-    showResult();
-  });
-  byId('load-example').addEventListener('click', () => {
-    demoActive = true;
-    results.delete(demo.index);
-    show(demo.index);
-    setRules(demo.rules);
-    run.focus();
-  });
-  addExample.addEventListener('click', () => {
-    addRule(demo.addition, true);
-    editorChanged();
-  });
-  list.addEventListener('input', editorChanged);
-  run.addEventListener('click', replayCurrent);
-  video.addEventListener('change', () => show(groups.get(video.value)[0]));
-  time.addEventListener('change', () => show(Number(time.value)));
+  ruleList.addEventListener('input', editorChanged);
+  editor.addEventListener('input', editorChanged);
+  run.addEventListener('click', recognizeCurrent);
+  source.addEventListener('change', () => show(groups.get(source.value)[0]));
+  imageChoice.addEventListener('change', () => show(Number(imageChoice.value)));
   previous.addEventListener('click', () => show(current - 1));
   next.addEventListener('click', () => show(current + 1));
-  setRules(readDraft());
-  show(0);
+
+  let handoff;
+  if (liveMode && location.hash) {
+    try {
+      const data = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+      const scene = scenariosById.get(data?.scenario);
+      if (scene && (scene === allScene ? validRules(data.rules) : typeof data.prompt === 'string')
+        && Number.isInteger(data.index) && frames[data.index]) {
+        handoff = data;
+        history.replaceState(null, '', location.pathname);
+      }
+    } catch { /* A regular link can contain an unrelated fragment. */ }
+  }
+  selectScenario(scenariosById.get(handoff?.scenario) ?? allScene, handoff);
+  if (handoff) recognizeCurrent();
 </script>
 </html>
