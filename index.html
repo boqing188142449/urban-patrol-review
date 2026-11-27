@@ -77,12 +77,13 @@
         <h2 id="rules-title">巡查类型与提示词</h2>
         <button id="restore-prompt" class="quiet-button" type="button">恢复默认</button>
       </div>
-      <div id="scenario-buttons" class="rule-actions" role="group" aria-label="载入提示词"></div>
+      <div id="scenario-buttons" class="rule-actions" role="group" aria-label="载入提示词">
+        <button id="add-type" class="quiet-button" type="button" hidden>添加类型</button>
+      </div>
       <button id="run" class="primary" type="button">识别当前图片</button>
       <p id="run-state" class="quiet" role="status"></p>
       <p id="failure" role="alert" hidden></p>
       <div id="all-rules" hidden>
-        <button id="add-type" class="quiet-button" type="button">添加类型</button>
         <div id="rule-list" class="rule-list"></div>
       </div>
       <label id="single-rule" hidden>提示词<textarea id="prompt" rows="9"></textarea></label>
@@ -150,6 +151,7 @@
     button.addEventListener('click', () => selectScenario(scene));
     scenarioButtons.append(button);
   }
+  scenarioButtons.append(byId('add-type'));
   byId('summary').textContent = `${frames.length} 张巡查图片`;
 
   function draftKey() {
@@ -317,6 +319,7 @@
     activeScene = scene;
     const all = scene === allScene;
     byId('all-rules').hidden = !all;
+    byId('add-type').hidden = !all;
     byId('single-rule').hidden = all;
     for (const button of scenarioButtons.children) {
       button.setAttribute('aria-pressed', String(button.dataset.scenario === scene.id));
